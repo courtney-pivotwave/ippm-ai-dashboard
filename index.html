@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPPM AI Task Exposure — Interactive Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+:root {
+  --violet: #7B27FF; --navy: #001D76; --blue: #0054D7; --cyan: #00DDF3;
+  --lime: #B2F000; --amber: #FFBD28; --coral: #EB4554; --magenta: #CF3CF2;
+  --orange: #F26B43; --dark-purple: #24006D; --deep-bg: #0D0B1A;
+  --card-bg: #1A1730; --card-border: #2D2850; --text-primary: #F0EDF5;
+  --text-secondary: #9B95A8; --text-muted: #6B6580; --positive: #B2F000;
+  --negative: #EB4554; --gap: 16px; --radius: 10px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Inter',system-ui,sans-serif; background:var(--deep-bg); color:var(--text-primary); line-height:1.5; }
+.dash { max-width:1440px; margin:0 auto; padding:20px; }
+
+/* Header */
+.header { background:linear-gradient(135deg, var(--dark-purple) 0%, #1A0D40 50%, #0D1B3E 100%);
+  padding:28px 32px; border-radius:var(--radius); margin-bottom:var(--gap);
+  display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;
+  border:1px solid var(--card-border); }
+.header h1 { font-size:22px; font-weight:700; letter-spacing:-0.5px; }
+.header .sub { font-size:13px; color:var(--text-secondary); margin-top:4px; }
+.filters { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.filters select { padding:7px 12px; border:1px solid var(--card-border); border-radius:6px;
+  background:rgba(255,255,255,0.06); color:var(--text-primary); font-size:13px; font-family:inherit;
+  cursor:pointer; transition:border-color 0.2s; }
+.filters select:hover { border-color:var(--violet); }
+.filters select option { background:var(--card-bg); }
+.filters label { font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; }
+.filter-group { display:flex; flex-direction:column; gap:3px; }
+
+/* KPIs */
+.kpi-row { display:grid; grid-template-columns:repeat(5,1fr); gap:var(--gap); margin-bottom:var(--gap); }
+.kpi { background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius);
+  padding:18px 20px; transition:border-color 0.2s; }
+.kpi:hover { border-color:var(--violet); }
+.kpi-label { font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:4px; }
+.kpi-value { font-size:30px; font-weight:800; line-height:1.1; background:linear-gradient(135deg, var(--violet), var(--cyan));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+.kpi-detail { font-size:12px; color:var(--text-secondary); margin-top:4px; }
+
+/* Charts row */
+.row { display:grid; gap:var(--gap); margin-bottom:var(--gap); }
+.row-2 { grid-template-columns:1fr 1fr; }
+.row-3 { grid-template-columns:1fr 1fr 1fr; }
+.row-full { grid-template-columns:1fr; }
+.card { background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius); padding:20px 24px; }
+.card h3 { font-size:14px; font-weight:600; margin-bottom:4px; }
+.card .card-sub { font-size:12px; color:var(--text-secondary); margin-bottom:16px; }
+.card canvas { max-height:320px; }
+
+/* Insight banner */
+.insight-banner { background:linear-gradient(135deg, rgba(123,39,255,0.12), rgba(0,221,243,0.08));
+  border:1px solid rgba(123,39,255,0.25); border-radius:var(--radius); padding:16px 20px;
+  margin-bottom:var(--gap); font-size:13px; line-height:1.7; color:var(--text-secondary); }
+.insight-banner strong { color:var(--text-primary); }
+.insight-banner .insight-title { font-size:12px; text-transform:uppercase; letter-spacing:0.6px;
+  color:var(--violet); font-weight:600; margin-bottom:6px; }
+
+/* Drill-down panel */
+.drill-panel { background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius);
+  padding:24px; margin-bottom:var(--gap); display:none; }
+.drill-panel.active { display:block; }
+.drill-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.drill-header h2 { font-size:18px; font-weight:700; }
+.drill-close { background:none; border:1px solid var(--card-border); color:var(--text-secondary);
+  padding:6px 14px; border-radius:6px; cursor:pointer; font-size:12px; font-family:inherit; transition:all 0.2s; }
+.drill-close:hover { border-color:var(--coral); color:var(--coral); }
+.drill-insight { background:rgba(123,39,255,0.08); border-left:3px solid var(--violet);
+  padding:12px 16px; border-radius:0 8px 8px 0; margin-bottom:16px; font-size:13px; color:var(--text-secondary); line-height:1.7; }
+.drill-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+.drill-stat { background:rgba(255,255,255,0.03); border-radius:8px; padding:12px 14px; text-align:center; }
+.drill-stat .val { font-size:22px; font-weight:700; color:var(--violet); }
+.drill-stat .lbl { font-size:11px; color:var(--text-muted); margin-top:2px; }
+
+/* Task table */
+.task-table { width:100%; border-collapse:collapse; font-size:12.5px; }
+.task-table thead th { text-align:left; padding:10px 12px; border-bottom:2px solid var(--card-border);
+  color:var(--text-muted); font-weight:600; font-size:11px; text-transform:uppercase;
+  letter-spacing:0.5px; cursor:pointer; user-select:none; white-space:nowrap; }
+.task-table thead th:hover { color:var(--text-primary); }
+.task-table tbody td { padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.04); vertical-align:top; }
+.task-table tbody tr { transition:background 0.15s; cursor:pointer; }
+.task-table tbody tr:hover { background:rgba(123,39,255,0.08); }
+.task-table tbody tr.expanded { background:rgba(123,39,255,0.06); }
+
+/* Score bar */
+.score-bar { display:flex; align-items:center; gap:8px; }
+.score-bar-track { width:80px; height:6px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden; }
+.score-bar-fill { height:100%; border-radius:3px; transition:width 0.3s; }
+.score-num { font-weight:600; font-size:12px; min-width:28px; }
+
+/* Tier badge */
+.tier-badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; }
+.tier-High { background:rgba(123,39,255,0.2); color:#B88AFF; }
+.tier-Medium { background:rgba(0,84,215,0.2); color:#6BA3F0; }
+.tier-Low-Medium { background:rgba(0,221,243,0.15); color:#5EEAF8; }
+.tier-Low { background:rgba(255,255,255,0.08); color:var(--text-muted); }
+
+/* Pilot badge */
+.pilot-badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:500; }
+.pilot-strong { background:rgba(178,240,0,0.15); color:var(--lime); }
+.pilot-possible { background:rgba(255,189,40,0.15); color:var(--amber); }
+.pilot-later { background:rgba(255,255,255,0.06); color:var(--text-muted); }
+
+/* Capability tags */
+.cap-tags { display:flex; gap:4px; flex-wrap:wrap; }
+.cap-tag { padding:2px 6px; border-radius:3px; font-size:10px; font-weight:500;
+  background:rgba(255,255,255,0.06); color:var(--text-secondary); white-space:nowrap; }
+
+/* Expanded row detail */
+.task-detail { display:none; padding:12px 16px; background:rgba(0,0,0,0.15); border-radius:8px; margin:8px 0; }
+.task-detail.show { display:block; }
+.task-detail p { font-size:12.5px; color:var(--text-secondary); line-height:1.6; margin-bottom:6px; }
+.task-detail .detail-label { font-size:11px; color:var(--text-muted); text-transform:uppercase; font-weight:600; }
+
+/* Range viz */
+.range-viz { display:flex; align-items:center; gap:6px; }
+.range-bar { position:relative; width:120px; height:8px; background:rgba(255,255,255,0.06); border-radius:4px; }
+.range-fill { position:absolute; height:100%; border-radius:4px; background:linear-gradient(90deg, var(--blue), var(--violet)); }
+.range-text { font-size:11px; color:var(--text-secondary); white-space:nowrap; }
+
+/* Click hint */
+.click-hint { font-size:12px; color:var(--text-muted); font-style:italic; margin-bottom:12px; }
+
+/* Responsive */
+@media(max-width:900px) {
+  .kpi-row { grid-template-columns:repeat(2,1fr); }
+  .row-2,.row-3 { grid-template-columns:1fr; }
+  .drill-stats { grid-template-columns:repeat(2,1fr); }
+}
+@media print {
+  body { background:#fff; color:#000; }
+  .card,.kpi,.drill-panel { border:1px solid #ddd; background:#fff; box-shadow:none; }
+  .kpi-value { -webkit-text-fill-color:#7B27FF; }
+}
+</style>
+</head>
+<body>
+<div class="dash">
+
+<!-- Header -->
+<div class="header">
+  <div>
+    <h1>IPPM AI Task Exposure Dashboard</h1>
+    <div class="sub">75 PMM tasks across 12 functions — click any category bar to drill into task-level detail</div>
+  </div>
+  <div class="filters">
+    <div class="filter-group">
+      <label>Impact Tier</label>
+      <select id="filter-tier" onchange="dashboard.applyFilters()">
+        <option value="all">All Tiers</option>
+        <option value="High">High (≥55%)</option>
+        <option value="Medium">Medium (40–54%)</option>
+        <option value="Low-Medium">Low-Med (25–39%)</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Pilot Readiness</label>
+      <select id="filter-pilot" onchange="dashboard.applyFilters()">
+        <option value="all">All</option>
+        <option value="Strong Candidate">Strong Candidates</option>
+        <option value="Possible">Possible</option>
+        <option value="Later Phase">Later Phase</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Functional Area</label>
+      <select id="filter-func" onchange="dashboard.applyFilters()">
+        <option value="all">All Functions</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-row">
+  <div class="kpi"><div class="kpi-label">Tasks Shown</div><div class="kpi-value" id="kpi-tasks">75</div><div class="kpi-detail" id="kpi-tasks-d">of 75 total</div></div>
+  <div class="kpi"><div class="kpi-label">Avg Time Saved</div><div class="kpi-value" id="kpi-avg">52%</div><div class="kpi-detail" id="kpi-avg-d">midpoint estimate</div></div>
+  <div class="kpi"><div class="kpi-label">High-Impact Tasks</div><div class="kpi-value" id="kpi-high">0</div><div class="kpi-detail" id="kpi-high-d">≥55% savings</div></div>
+  <div class="kpi"><div class="kpi-label">Strong Pilot Candidates</div><div class="kpi-value" id="kpi-pilot">0</div><div class="kpi-detail" id="kpi-pilot-d">ready for Phase 1</div></div>
+  <div class="kpi"><div class="kpi-label">Avg AI Readiness Score</div><div class="kpi-value" id="kpi-score">0</div><div class="kpi-detail" id="kpi-score-d">composite 0–100</div></div>
+</div>
+
+<!-- Insight banner -->
+<div class="insight-banner" id="insight-banner">
+  <div class="insight-title">Dashboard Insight</div>
+  <div id="insight-text"></div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row row-2">
+  <div class="card">
+    <h3>Avg Time Saved by Function</h3>
+    <div class="card-sub">Click any bar to drill into task-level detail</div>
+    <canvas id="chart-category"></canvas>
+  </div>
+  <div class="card">
+    <h3>Task Distribution by Impact Tier</h3>
+    <div class="card-sub">Stacked view: how tasks distribute across savings tiers per function</div>
+    <canvas id="chart-tiers"></canvas>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row row-3">
+  <div class="card">
+    <h3>AI Capabilities Required</h3>
+    <div class="card-sub">How many tasks need each AI modality</div>
+    <canvas id="chart-caps"></canvas>
+  </div>
+  <div class="card">
+    <h3>Pilot Readiness Breakdown</h3>
+    <div class="card-sub">Tasks scored by implementation readiness</div>
+    <canvas id="chart-pilot"></canvas>
+  </div>
+  <div class="card">
+    <h3>Savings Range Distribution</h3>
+    <div class="card-sub">Histogram of midpoint time savings</div>
+    <canvas id="chart-dist"></canvas>
+  </div>
+</div>
+
+<!-- Drill-down Panel -->
+<div class="drill-panel" id="drill-panel">
+  <div class="drill-header">
+    <h2 id="drill-title">Category Detail</h2>
+    <button class="drill-close" onclick="dashboard.closeDrill()">Close</button>
+  </div>
+  <div class="drill-insight" id="drill-insight"></div>
+  <div class="drill-stats" id="drill-stats"></div>
+  <div class="click-hint">Click any row to expand task rationale and AI capability detail</div>
+  <div id="drill-table"></div>
+</div>
+
+<!-- Full Task Table -->
+<div class="card" style="margin-bottom:var(--gap)">
+  <h3>All Tasks — Sortable & Filterable</h3>
+  <div class="card-sub">Click column headers to sort. Click any row to expand. Responds to all filters above.</div>
+  <div id="main-table"></div>
+</div>
+
+<div style="text-align:center;padding:16px;font-size:11px;color:var(--text-muted);">
+  IPPM AI Task Exposure Dashboard — Data: 75 PMM tasks assessed via Marketing AI Institute exposure methodology — March 2026
+</div>
+</div>
+
+<script>
+const TASKS = [{"category": "Research & Insights", "task": "Pull raw inputs from sources list (reviews, tickets, calls, surveys)", "timeLow": 20.0, "timeHigh": 60.0, "timeMid": 40.0, "capabilities": ["LLM-powered Apps", "AI Agents"], "capCodes": ["E2", "E9"], "rationale": "LLM apps/agents can fetch, dedupe, and stage inputs from known systems automatically.", "score": 54.8, "tier": "Medium", "pilot": "Later Phase"}, {"category": "Research & Insights", "task": "Clean/normalize qualitative data (remove PII, fix formatting, tag source)", "timeLow": 30.0, "timeHigh": 70.0, "timeMid": 50.0, "capabilities": ["Direct LLM", "LLM-powered Apps"], "capCodes": ["E1", "E2"], "rationale": "LLM can redact/standardize text and apply consistent metadata tags.", "score": 82.6, "tier": "Medium", "pilot": "Strong Candidate"}, {"category": "Research & Insights", "task": "Cluster feedback into themes (pain points, delights, blockers)", "timeLow": 40.0, "timeHigh": 75.0, "timeMid": 57.5, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM can topic-model qualitatively and reason about taxonomy/overlap.", "score": 79.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Research & Insights", "task": "Extract verbatim \u201cquote bank\u201d by persona/industry", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM finds quotable lines and labels them consistently.", "score": 96.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Research & Insights", "task": "Convert raw feedback \u2192 Jobs-to-be-Done statements", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM rewrites into JTBD format and checks completeness.", "score": 76.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Research & Insights", "task": "Draft insight narrative (what/so what/now what)", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM structures insights and proposes implications + actions.", "score": 66.0, "tier": "Medium", "pilot": "Possible"}, {"category": "Research & Insights", "task": "Identify \u201cunknowns\u201d and propose validation plan", "timeLow": 20.0, "timeHigh": 50.0, "timeMid": 35.0, "capabilities": ["Advanced Reasoning"], "capCodes": ["E7"], "rationale": "LLM suggests hypotheses, surveys, A/Bs, interview prompts.", "score": 48.1, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Research & Insights", "task": "Create persona hypotheses from limited signals", "timeLow": 20.0, "timeHigh": 45.0, "timeMid": 32.5, "capabilities": ["Advanced Reasoning"], "capCodes": ["E7"], "rationale": "Reasoning to infer plausible segments; still requires validation.", "score": 44.8, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Research & Insights", "task": "Build segmentation schema (roles, firmographics, use case tiers)", "timeLow": 20.0, "timeHigh": 45.0, "timeMid": 32.5, "capabilities": ["Advanced Reasoning"], "capCodes": ["E7"], "rationale": "LLM proposes segmentation frameworks and decision rules.", "score": 44.8, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Research & Insights", "task": "Summarize win/loss transcripts into drivers", "timeLow": 40.0, "timeHigh": 75.0, "timeMid": 57.5, "capabilities": ["Direct LLM", "Audio Capabilities", "Advanced Reasoning"], "capCodes": ["E1", "E5", "E7"], "rationale": "Audio + reasoning: summarize calls, extract reasons, map to patterns.", "score": 79.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Research & Insights", "task": "Generate follow-up interview guide (by persona & objective)", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM drafts question sets + probes and avoids leading language.", "score": 86.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Research & Insights", "task": "Create \u201ccustomer story\u201d outline from notes", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM formats into case-study structure, missing-info checklist.", "score": 96.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Competitive Intel", "task": "Compile competitor list + category map", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Direct LLM", "LLM-powered Apps"], "capCodes": ["E1", "E2"], "rationale": "LLM helps create landscape taxonomy; E2 if integrated with CI tools.", "score": 76.0, "tier": "Medium", "pilot": "Strong Candidate"}, {"category": "Competitive Intel", "task": "Summarize competitor positioning from web pages", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM", "LLM-powered Apps"], "capCodes": ["E1", "E2"], "rationale": "LLM extracts claims, proof points, and target segments.", "score": 86.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Competitive Intel", "task": "Track competitor messaging changes (diff summaries)", "timeLow": 30.0, "timeHigh": 70.0, "timeMid": 50.0, "capabilities": ["LLM-powered Apps", "AI Agents"], "capCodes": ["E2", "E9"], "rationale": "LLM app/agent monitors pages and summarizes changes.", "score": 65.1, "tier": "Medium", "pilot": "Possible"}, {"category": "Competitive Intel", "task": "Compare feature sets and translate into customer outcomes", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM converts features into benefits/outcomes and gaps.", "score": 66.0, "tier": "Medium", "pilot": "Possible"}, {"category": "Competitive Intel", "task": "Draft competitive battlecard (overview, traps, landmines)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM drafts talk tracks and persuasive counters.", "score": 86.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Competitive Intel", "task": "Generate objection-handling scripts by buyer persona", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "Persona-tuned rebuttals and proof suggestions.", "score": 86.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Competitive Intel", "task": "Create \u201cwhy we win\u201d narrative per vertical", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM tailors persuasion to industry priorities and language.", "score": 76.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Competitive Intel", "task": "Identify competitive \u201cFUD\u201d risks and pre-bunks", "timeLow": 20.0, "timeHigh": 50.0, "timeMid": 35.0, "capabilities": ["Advanced Reasoning", "Persuasion"], "capCodes": ["E7", "E8"], "rationale": "LLM anticipates likely attacks and drafts inoculation messaging.", "score": 48.1, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Positioning & Messaging", "task": "Draft positioning statement (For/Who/Need/Unlike/Our product)", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "Fast iterations with consistency checks across variants.", "score": 86.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Positioning & Messaging", "task": "Build value prop stack (primary + secondary + feature ladders)", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM creates ladders and checks logical flow.", "score": 76.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Positioning & Messaging", "task": "Write RTBs (reasons-to-believe) per claim", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM drafts proof scaffolding and identifies missing evidence.", "score": 86.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Positioning & Messaging", "task": "Create message hierarchy (headline \u2192 subhead \u2192 bullets)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM generates conversion-oriented hierarchy options.", "score": 86.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Positioning & Messaging", "task": "Brand voice alignment + terminology standardization", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Direct LLM", "LLM-powered Apps"], "capCodes": ["E1", "E2"], "rationale": "LLM rewrites to style guide; E2 if enforced in CMS.", "score": 76.0, "tier": "Medium", "pilot": "Strong Candidate"}, {"category": "Positioning & Messaging", "task": "Legal-safe rewriting (reduce absolute claims)", "timeLow": 20.0, "timeHigh": 50.0, "timeMid": 35.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM suggests safer phrasing; final approval still human/legal.", "score": 65.6, "tier": "Low-Medium", "pilot": "Possible"}, {"category": "Positioning & Messaging", "task": "Translate messaging into microcopy (buttons, tooltips)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM produces concise UI copy variants quickly.", "score": 96.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Positioning & Messaging", "task": "Create persona-specific message variants (CFO vs Admin vs Dev)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM adapts framing, tone, and proof style.", "score": 86.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Positioning & Messaging", "task": "Draft narrative arc for launch (problem \u2192 tension \u2192 resolution)", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM structures story and hooks appropriate for B2B/B2C.", "score": 76.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "GTM & Launch", "task": "Build launch tiering (big bang vs phased vs beta)", "timeLow": 20.0, "timeHigh": 45.0, "timeMid": 32.5, "capabilities": ["Advanced Reasoning"], "capCodes": ["E7"], "rationale": "LLM reasons about risk, readiness, and dependency constraints.", "score": 44.8, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "GTM & Launch", "task": "Create launch RACI and responsibilities", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM drafts and formats RACI quickly from role inputs.", "score": 86.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "GTM & Launch", "task": "Draft launch timeline with dependencies", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM proposes sequencing and flags likely blockers.", "score": 66.0, "tier": "Medium", "pilot": "Possible"}, {"category": "GTM & Launch", "task": "Produce launch checklist by function (PM, Sales, CS, Web, PR)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM generates comprehensive checklists and owners.", "score": 96.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "GTM & Launch", "task": "Write internal launch brief (what changed, who it\u2019s for, how to sell)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM drafts and polishes internal docs fast.", "score": 96.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "GTM & Launch", "task": "Create FAQ doc (external + internal)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM generates Qs, drafts answers, and keeps consistent terms.", "score": 96.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "GTM & Launch", "task": "Draft release notes (technical + plain-language)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM creates dual versions for different audiences.", "score": 96.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "GTM & Launch", "task": "Build risk register (what could fail + mitigations)", "timeLow": 20.0, "timeHigh": 45.0, "timeMid": 32.5, "capabilities": ["Advanced Reasoning"], "capCodes": ["E7"], "rationale": "LLM reasons through failure modes and mitigations.", "score": 44.8, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "GTM & Launch", "task": "Create enablement plan (who trained, when, assets needed)", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM drafts curriculum map + milestones.", "score": 66.0, "tier": "Medium", "pilot": "Possible"}, {"category": "Sales Enablement", "task": "Draft sales pitch outline (discovery \u2192 demo \u2192 close)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM produces persuasive structure and transitions.", "score": 86.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Sales Enablement", "task": "Write talk tracks by stage (inbound, discovery, late-stage)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM tailors script depth and objection timing.", "score": 86.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Sales Enablement", "task": "Generate call opening/closing lines + next-step asks", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Persuasion"], "capCodes": ["E8"], "rationale": "Persuasion-focused micro-scripts.", "score": 68.8, "tier": "High", "pilot": "Possible"}, {"category": "Sales Enablement", "task": "Create discovery questions mapped to pain points", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM maps pains to probes and follow-ups.", "score": 86.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Sales Enablement", "task": "Build objection library (category + best response + proof)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM organizes and drafts, keeping tone consistent.", "score": 86.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Sales Enablement", "task": "Draft email sequences (SDR, AE, CSM upsell)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM produces multi-step sequences and personalization slots.", "score": 86.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Sales Enablement", "task": "Create one-pagers (product, vertical, feature)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM drafts, structures, and tightens for scanability.", "score": 96.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Sales Enablement", "task": "Create demo script + if-asked branches", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM builds conditional pathways and reduces omissions.", "score": 76.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Sales Enablement", "task": "Build slide headlines (assertion-evidence)", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM rewrites into crisp, executive-ready headlines.", "score": 86.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Content & Creative", "task": "Draft customer-facing web page copy (LP + sections)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM drafts conversion-focused copy and variants.", "score": 86.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Content & Creative", "task": "Generate ad copy variants (search, social, display)", "timeLow": 50.0, "timeHigh": 85.0, "timeMid": 67.5, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "Rapid variant generation + angle exploration.", "score": 90.0, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Content & Creative", "task": "Write nurture content (drip emails, webinar abstracts)", "timeLow": 40.0, "timeHigh": 75.0, "timeMid": 57.5, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM accelerates drafts and repurposes content.", "score": 79.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Content & Creative", "task": "Repurpose one asset into multi-channel set (LP \u2192 blog \u2192 email \u2192 social)", "timeLow": 50.0, "timeHigh": 85.0, "timeMid": 67.5, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM transforms formats while preserving core message.", "score": 100.0, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Content & Creative", "task": "Draft creative direction notes for designers", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM writes clear, structured creative guidance.", "score": 86.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Content & Creative", "task": "Review creatives for message consistency (from screenshots)", "timeLow": 20.0, "timeHigh": 50.0, "timeMid": 35.0, "capabilities": ["Image Capabilities"], "capCodes": ["E3"], "rationale": "Image-capable LLM flags mismatched claims and hierarchy issues.", "score": 65.6, "tier": "Low-Medium", "pilot": "Possible"}, {"category": "Content & Creative", "task": "QA for accessibility basics (contrast notes, reading order hints)", "timeLow": 15.0, "timeHigh": 40.0, "timeMid": 27.5, "capabilities": ["Image Capabilities"], "capCodes": ["E3"], "rationale": "LLM spots common issues in visuals; still validate with tools.", "score": 57.1, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Campaigns & Testing", "task": "Build campaign brief (objective, ICP, promise, proof, CTA)", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM drafts standardized brief quickly and checks gaps.", "score": 76.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Campaigns & Testing", "task": "Create test plan (hypotheses, variants, success metrics)", "timeLow": 25.0, "timeHigh": 55.0, "timeMid": 40.0, "capabilities": ["Advanced Reasoning"], "capCodes": ["E7"], "rationale": "LLM proposes experiments and reasoning on confounds.", "score": 53.3, "tier": "Medium", "pilot": "Later Phase"}, {"category": "Campaigns & Testing", "task": "Generate audience targeting hypotheses (by channel)", "timeLow": 20.0, "timeHigh": 45.0, "timeMid": 32.5, "capabilities": ["Advanced Reasoning"], "capCodes": ["E7"], "rationale": "LLM suggests segments/keywords/angles; needs data validation.", "score": 44.8, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Analytics & Reporting", "task": "Summarize campaign performance weekly into narrative", "timeLow": 40.0, "timeHigh": 75.0, "timeMid": 57.5, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM turns metrics into readable exec summary and insights.", "score": 89.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Analytics & Reporting", "task": "Diagnose likely drivers (channel mix, creative fatigue, seasonality)", "timeLow": 20.0, "timeHigh": 50.0, "timeMid": 35.0, "capabilities": ["Advanced Reasoning"], "capCodes": ["E7"], "rationale": "LLM reasoning suggests causes + how to confirm.", "score": 48.1, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Analytics & Reporting", "task": "Draft next actions prioritized by impact/effort", "timeLow": 20.0, "timeHigh": 50.0, "timeMid": 35.0, "capabilities": ["Advanced Reasoning"], "capCodes": ["E7"], "rationale": "LLM proposes prioritization with explicit assumptions.", "score": 48.1, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Analytics & Reporting", "task": "Build KPI definitions & measurement notes (what counts)", "timeLow": 20.0, "timeHigh": 50.0, "timeMid": 35.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM drafts definitions, edge cases, and documentation.", "score": 55.6, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Analytics & Reporting", "task": "Prep exec-ready storyline (one-slide what matters)", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Direct LLM", "Advanced Reasoning"], "capCodes": ["E1", "E7"], "rationale": "LLM compresses into key points; requires judgment.", "score": 66.0, "tier": "Medium", "pilot": "Possible"}, {"category": "Stakeholders & Comms", "task": "Write stakeholder updates (weekly/monthly)", "timeLow": 50.0, "timeHigh": 80.0, "timeMid": 65.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM produces concise updates tailored to exec vs team.", "score": 96.7, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Stakeholders & Comms", "task": "Turn meeting notes into decisions + action items", "timeLow": 50.0, "timeHigh": 85.0, "timeMid": 67.5, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM summarizes and extracts owners/dates reliably.", "score": 100.0, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Stakeholders & Comms", "task": "Draft alignment docs (narrative memo, decision log)", "timeLow": 40.0, "timeHigh": 70.0, "timeMid": 55.0, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM formats and clarifies tradeoffs and recommendation.", "score": 86.3, "tier": "High", "pilot": "Strong Candidate"}, {"category": "AR and PR", "task": "Create AR/PR briefing doc", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "LLM drafts narrative, proof points, and differentiation.", "score": 66.0, "tier": "Medium", "pilot": "Possible"}, {"category": "AR and PR", "task": "Generate tough Q&A and bridging lines", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Persuasion"], "capCodes": ["E8"], "rationale": "Persuasion: controlled language under scrutiny.", "score": 58.5, "tier": "Medium", "pilot": "Later Phase"}, {"category": "AR and PR", "task": "Create analyst-specific angle variants", "timeLow": 30.0, "timeHigh": 60.0, "timeMid": 45.0, "capabilities": ["Direct LLM", "Persuasion"], "capCodes": ["E1", "E8"], "rationale": "Tailors messaging to what specific audiences care about.", "score": 66.0, "tier": "Medium", "pilot": "Possible"}, {"category": "Calls & Follow-ups", "task": "Transcribe calls (customer, sales, analyst)", "timeLow": 40.0, "timeHigh": 80.0, "timeMid": 60.0, "capabilities": ["Audio Capabilities", "Voice Capabilities"], "capCodes": ["E5", "E6"], "rationale": "Audio/voice tooling converts to text quickly.", "score": 75.5, "tier": "High", "pilot": "Possible"}, {"category": "Calls & Follow-ups", "task": "Summarize call and extract moments that matter", "timeLow": 40.0, "timeHigh": 80.0, "timeMid": 60.0, "capabilities": ["Audio Capabilities", "Advanced Reasoning"], "capCodes": ["E5", "E7"], "rationale": "LLM highlights key statements, objections, needs, outcomes.", "score": 75.5, "tier": "High", "pilot": "Possible"}, {"category": "Calls & Follow-ups", "task": "Create follow-up email from call notes", "timeLow": 50.0, "timeHigh": 85.0, "timeMid": 67.5, "capabilities": ["Direct LLM"], "capCodes": ["E1"], "rationale": "LLM drafts recap + next steps + resources quickly.", "score": 100.0, "tier": "High", "pilot": "Strong Candidate"}, {"category": "Ops & Automation", "task": "Auto-create / update Jira tickets from insights", "timeLow": 20.0, "timeHigh": 60.0, "timeMid": 40.0, "capabilities": ["AI Agents"], "capCodes": ["E9"], "rationale": "Agents file tickets with summaries and acceptance criteria.", "score": 54.8, "tier": "Medium", "pilot": "Later Phase"}, {"category": "Ops & Automation", "task": "Auto-update wiki/CRM fields (notes, stage, tags)", "timeLow": 20.0, "timeHigh": 60.0, "timeMid": 40.0, "capabilities": ["AI Agents"], "capCodes": ["E9"], "rationale": "Agents push structured updates into systems with approval.", "score": 54.8, "tier": "Medium", "pilot": "Later Phase"}, {"category": "Ops & Automation", "task": "Maintain launch tracker status from async updates", "timeLow": 20.0, "timeHigh": 55.0, "timeMid": 37.5, "capabilities": ["AI Agents"], "capCodes": ["E9"], "rationale": "Agent reads updates and updates tracker + pings owners.", "score": 51.5, "tier": "Low-Medium", "pilot": "Later Phase"}, {"category": "Ops & Automation", "task": "Generate freshness reminders (assets outdated)", "timeLow": 15.0, "timeHigh": 45.0, "timeMid": 30.0, "capabilities": ["LLM-powered Apps", "AI Agents"], "capCodes": ["E2", "E9"], "rationale": "LLM monitors docs/pages and flags aging content.", "score": 43.0, "tier": "Low-Medium", "pilot": "Later Phase"}];
+const CATEGORIES = [{"category": "Stakeholders & Comms", "taskCount": 3, "avgMid": 62.5, "avgScore": 94.3, "highCount": 3, "strongPilotCount": 3, "capCounts": {"E1": 3}, "insight": "High-impact area averaging 62% time savings. 3 of 3 tasks are in the high tier \u2014 strong Phase 1 pilot territory."}, {"category": "Calls & Follow-ups", "taskCount": 3, "avgMid": 62.5, "avgScore": 83.7, "highCount": 3, "strongPilotCount": 1, "capCounts": {"E5": 2, "E6": 1, "E7": 1, "E1": 1}, "insight": "High-impact area averaging 62% time savings. 3 of 3 tasks are in the high tier \u2014 strong Phase 1 pilot territory."}, {"category": "Sales Enablement", "taskCount": 9, "avgMid": 60.6, "avgScore": 84.6, "highCount": 9, "strongPilotCount": 8, "capCounts": {"E1": 8, "E8": 5, "E7": 1}, "insight": "High-impact area averaging 61% time savings. 9 of 9 tasks are in the high tier \u2014 strong Phase 1 pilot territory."}, {"category": "Positioning & Messaging", "taskCount": 9, "avgMid": 55.0, "avgScore": 81.9, "highCount": 7, "strongPilotCount": 8, "capCounts": {"E1": 9, "E7": 1, "E8": 3, "E2": 1}, "insight": "High-impact area averaging 55% time savings. 7 of 9 tasks are in the high tier \u2014 strong Phase 1 pilot territory."}, {"category": "Content & Creative", "taskCount": 7, "avgMid": 53.6, "avgScore": 80.8, "highCount": 5, "strongPilotCount": 5, "capCounts": {"E1": 5, "E8": 3, "E3": 2}, "insight": "Solid AI opportunity at 54% average savings. 5 tasks are strong pilot candidates with straightforward LLM requirements."}, {"category": "GTM & Launch", "taskCount": 9, "avgMid": 52.2, "avgScore": 77.2, "highCount": 5, "strongPilotCount": 5, "capCounts": {"E7": 4, "E1": 7}, "insight": "Solid AI opportunity at 52% average savings. 5 tasks are strong pilot candidates with straightforward LLM requirements."}, {"category": "Competitive Intel", "taskCount": 8, "avgMid": 51.9, "avgScore": 73.9, "highCount": 4, "strongPilotCount": 5, "capCounts": {"E1": 6, "E2": 3, "E9": 1, "E7": 2, "E8": 4}, "insight": "Solid AI opportunity at 52% average savings. 5 tasks are strong pilot candidates with straightforward LLM requirements."}, {"category": "Research & Insights", "taskCount": 12, "avgMid": 49.2, "avgScore": 71.4, "highCount": 6, "strongPilotCount": 7, "capCounts": {"E2": 2, "E9": 1, "E1": 8, "E7": 7, "E5": 1}, "insight": "Solid AI opportunity at 49% average savings. 7 tasks are strong pilot candidates with straightforward LLM requirements."}, {"category": "AR and PR", "taskCount": 3, "avgMid": 45.0, "avgScore": 63.5, "highCount": 0, "strongPilotCount": 0, "capCounts": {"E1": 2, "E8": 3}, "insight": "Solid AI opportunity at 45% average savings. 0 tasks are strong pilot candidates with straightforward LLM requirements."}, {"category": "Campaigns & Testing", "taskCount": 3, "avgMid": 42.5, "avgScore": 58.1, "highCount": 1, "strongPilotCount": 1, "capCounts": {"E1": 1, "E7": 3}, "insight": "Moderate savings (42% avg) driven by tasks requiring advanced reasoning or judgment. Better suited for Phase 2 after tooling matures."}, {"category": "Analytics & Reporting", "taskCount": 5, "avgMid": 41.5, "avgScore": 61.5, "highCount": 1, "strongPilotCount": 1, "capCounts": {"E1": 3, "E7": 4}, "insight": "Moderate savings (42% avg) driven by tasks requiring advanced reasoning or judgment. Better suited for Phase 2 after tooling matures."}, {"category": "Ops & Automation", "taskCount": 4, "avgMid": 36.9, "avgScore": 51.0, "highCount": 0, "strongPilotCount": 0, "capCounts": {"E9": 4, "E2": 1}, "insight": "Moderate savings (37% avg) driven by tasks requiring advanced reasoning or judgment. Better suited for Phase 2 after tooling matures."}];
+
+const COLORS = {
+  violet:'#7B27FF', navy:'#001D76', blue:'#0054D7', cyan:'#00DDF3',
+  lime:'#B2F000', amber:'#FFBD28', coral:'#EB4554', magenta:'#CF3CF2',
+  orange:'#F26B43',
+};
+const TIER_COLORS = { 'High':'#7B27FF', 'Medium':'#0054D7', 'Low-Medium':'#00DDF3', 'Low':'#555' };
+const PILOT_COLORS = { 'Strong Candidate':'#B2F000', 'Possible':'#FFBD28', 'Later Phase':'#555' };
+const CAP_COLORS = { 'E1':'#7B27FF','E7':'#0054D7','E8':'#CF3CF2','E2':'#00DDF3','E9':'#F26B43','E5':'#FFBD28','E3':'#EB4554','E6':'#B2F000' };
+const CAP_LABELS = { 'E1':'Direct LLM','E7':'Adv. Reasoning','E8':'Persuasion','E2':'LLM Apps','E9':'AI Agents','E5':'Audio','E3':'Image','E6':'Voice' };
+
+Chart.defaults.color = '#9B95A8';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+Chart.defaults.font.family = "'Inter',system-ui,sans-serif";
+
+class Dashboard {
+  constructor() {
+    this.allTasks = TASKS;
+    this.filtered = TASKS;
+    this.charts = {};
+    this.sortCol = 'score';
+    this.sortDir = 'desc';
+    this.drillSortCol = 'score';
+    this.drillSortDir = 'desc';
+    this.expandedRow = null;
+    this.drillCategory = null;
+    this.init();
+  }
+
+  init() {
+    this.populateFuncFilter();
+    this.applyFilters();
+  }
+
+  populateFuncFilter() {
+    const sel = document.getElementById('filter-func');
+    const cats = [...new Set(this.allTasks.map(t=>t.category))].sort();
+    cats.forEach(c => { const o=document.createElement('option'); o.value=c; o.textContent=c; sel.appendChild(o); });
+  }
+
+  applyFilters() {
+    const tier = document.getElementById('filter-tier').value;
+    const pilot = document.getElementById('filter-pilot').value;
+    const func = document.getElementById('filter-func').value;
+    this.filtered = this.allTasks.filter(t => {
+      if (tier !== 'all' && t.tier !== tier) return false;
+      if (pilot !== 'all' && t.pilot !== pilot) return false;
+      if (func !== 'all' && t.category !== func) return false;
+      return true;
+    });
+    this.expandedRow = null;
+    this.renderKPIs();
+    this.renderInsight();
+    this.renderCharts();
+    this.renderMainTable();
+    if (this.drillCategory) {
+      if (func !== 'all' && func !== this.drillCategory) this.closeDrill();
+      else this.openDrill(this.drillCategory);
+    }
+    // Auto-open drill when a specific function is selected
+    if (func !== 'all' && !this.drillCategory) this.openDrill(func);
+  }
+
+  renderKPIs() {
+    const d = this.filtered;
+    const n = d.length;
+    document.getElementById('kpi-tasks').textContent = n;
+    document.getElementById('kpi-tasks-d').textContent = `of ${this.allTasks.length} total`;
+    const avg = n ? (d.reduce((s,t) => s+t.timeMid, 0)/n) : 0;
+    document.getElementById('kpi-avg').textContent = avg.toFixed(0)+'%';
+    const high = d.filter(t=>t.tier==='High').length;
+    document.getElementById('kpi-high').textContent = high;
+    document.getElementById('kpi-high-d').textContent = `${n ? (high/n*100).toFixed(0) : 0}% of shown tasks`;
+    const pilots = d.filter(t=>t.pilot==='Strong Candidate').length;
+    document.getElementById('kpi-pilot').textContent = pilots;
+    document.getElementById('kpi-pilot-d').textContent = 'ready for Phase 1';
+    const avgScore = n ? (d.reduce((s,t)=>s+t.score,0)/n) : 0;
+    document.getElementById('kpi-score').textContent = avgScore.toFixed(0);
+  }
+
+  renderInsight() {
+    const d = this.filtered;
+    const n = d.length;
+    const tier = document.getElementById('filter-tier').value;
+    const pilot = document.getElementById('filter-pilot').value;
+    const func = document.getElementById('filter-func').value;
+    if (!n) { document.getElementById('insight-text').innerHTML = 'No tasks match the current filters. Try broadening your selection.'; return; }
+    const avg = d.reduce((s,t)=>s+t.timeMid,0)/n;
+    const high = d.filter(t=>t.tier==='High').length;
+    const pilots = d.filter(t=>t.pilot==='Strong Candidate').length;
+    let text = '';
+
+    // Context-specific insight based on active filters
+    if (func !== 'all') {
+      // Function-specific view
+      const catInfo = CATEGORIES.find(c=>c.category===func);
+      text = `<strong>${func}</strong> has <strong>${n} tasks</strong> averaging <strong>${avg.toFixed(0)}% time savings</strong>. `;
+      if (catInfo) text += catInfo.insight + ' ';
+      if (pilots > 0 && pilot === 'all') text += `<strong>${pilots} of ${n}</strong> tasks are strong pilot candidates you could launch in Phase 1.`;
+    } else if (pilot === 'Strong Candidate') {
+      // Pilot-ready view
+      const topFuncs = this.getTopFunctions(d, 3);
+      text = `<strong>${n} tasks</strong> are strong Phase 1 pilot candidates — these combine high savings (avg <strong>${avg.toFixed(0)}%</strong>) with straightforward AI requirements (primarily Direct LLM). `;
+      text += `The richest areas for pilot selection are <strong>${topFuncs.map(f=>f.cat+' ('+f.count+' tasks)').join('</strong>, <strong>')}</strong>. `;
+      text += `These tasks can be piloted with existing LLM tools like Jasper, Copilot, or Gemini — no specialized AI agents or multi-modal capabilities required.`;
+    } else if (pilot === 'Possible') {
+      text = `<strong>${n} tasks</strong> show solid potential (avg <strong>${avg.toFixed(0)}%</strong> savings) but need more specialized tooling or validation. `;
+      text += `These typically require advanced reasoning or persuasion capabilities beyond basic text generation. Consider these for Phase 2 once pilot learnings are in.`;
+    } else if (pilot === 'Later Phase') {
+      text = `<strong>${n} tasks</strong> are better suited for later phases (avg <strong>${avg.toFixed(0)}%</strong> savings). `;
+      text += `These require capabilities like AI Agents, audio processing, or advanced multi-modal tooling that is still maturing. Park these on the roadmap for Phase 3+.`;
+    } else if (tier !== 'all') {
+      text = `<strong>${n} tasks</strong> in the <strong>${tier}</strong> impact tier, averaging <strong>${avg.toFixed(0)}%</strong> time savings. `;
+      if (tier === 'High') text += `${pilots} are strong pilot candidates. These are your highest-ROI targets for Phase 1.`;
+      else if (tier === 'Medium') text += `These represent solid mid-range opportunities — many can be addressed with good prompt engineering and workflow templates.`;
+      else text += `These tasks have moderate AI leverage, often requiring advanced reasoning or judgment. They benefit from AI assistance but need more human oversight.`;
+    } else {
+      // Default all-tasks view
+      const topCat = this.getTopCategory(d);
+      text = `<strong>${n} tasks</strong> across all filters with an average of <strong>${avg.toFixed(0)}% time savings</strong>. `;
+      if (high > 0) text += `<strong>${high}</strong> (${(high/n*100).toFixed(0)}%) are high-impact. `;
+      if (pilots > 0) text += `<strong>${pilots}</strong> are strong Phase 1 pilot candidates. `;
+      if (topCat) text += `<strong>${topCat.cat}</strong> leads at ${topCat.avg.toFixed(0)}% average savings.`;
+    }
+    document.getElementById('insight-text').innerHTML = text;
+  }
+
+  getTopCategory(tasks) {
+    const cats = {};
+    tasks.forEach(t => { if(!cats[t.category]) cats[t.category]={sum:0,count:0}; cats[t.category].sum+=t.timeMid; cats[t.category].count++; });
+    let best = null;
+    for (const [cat,v] of Object.entries(cats)) {
+      const avg = v.sum/v.count;
+      if (!best || avg > best.avg) best = {cat, avg, count:v.count};
+    }
+    return best;
+  }
+
+  getTopFunctions(tasks, n) {
+    const cats = {};
+    tasks.forEach(t => { if(!cats[t.category]) cats[t.category]={count:0}; cats[t.category].count++; });
+    return Object.entries(cats).map(([cat,v])=>({cat,count:v.count})).sort((a,b)=>b.count-a.count).slice(0,n);
+  }
+
+  renderCharts() {
+    this.renderCategoryChart();
+    this.renderTiersChart();
+    this.renderCapsChart();
+    this.renderPilotChart();
+    this.renderDistChart();
+  }
+
+  renderCategoryChart() {
+    const cats = {};
+    this.filtered.forEach(t => { if(!cats[t.category]) cats[t.category]={sum:0,n:0}; cats[t.category].sum+=t.timeMid; cats[t.category].n++; });
+    const sorted = Object.entries(cats).map(([c,v])=>({cat:c,avg:v.sum/v.n,n:v.n})).sort((a,b)=>a.avg-b.avg);
+    const labels = sorted.map(s=>s.cat);
+    const data = sorted.map(s=>Math.round(s.avg*10)/10);
+    const colors = data.map(v => v>=55?COLORS.violet : v>=45?COLORS.blue : v>=35?COLORS.cyan : '#555');
+
+    if (this.charts.category) this.charts.category.destroy();
+    this.charts.category = new Chart(document.getElementById('chart-category'), {
+      type:'bar',
+      data:{ labels, datasets:[{ data, backgroundColor:colors, borderRadius:4, barPercentage:0.7 }] },
+      options:{
+        indexAxis:'y', responsive:true, maintainAspectRatio:false,
+        onClick:(e,elements) => { if(elements.length) this.openDrill(labels[elements[0].index]); },
+        plugins:{ legend:{display:false}, tooltip:{callbacks:{
+          label:ctx=>`${ctx.parsed.x.toFixed(1)}% avg savings (${sorted[ctx.dataIndex].n} tasks)`,
+          afterLabel:ctx=>'Click to drill into tasks'
+        }}},
+        scales:{ x:{beginAtZero:true,max:75,ticks:{callback:v=>v+'%'},grid:{color:'rgba(255,255,255,0.04)'}}, y:{grid:{display:false}} }
+      }
+    });
+    document.getElementById('chart-category').parentElement.querySelector('canvas').style.height = '320px';
+  }
+
+  renderTiersChart() {
+    const cats = [...new Set(this.filtered.map(t=>t.category))];
+    const tiers = ['Low','Low-Medium','Medium','High'];
+    const datasets = tiers.map(tier => ({
+      label:tier, data:cats.map(c=>this.filtered.filter(t=>t.category===c&&t.tier===tier).length),
+      backgroundColor:TIER_COLORS[tier]+'CC', borderRadius:2,
+    }));
+    if (this.charts.tiers) this.charts.tiers.destroy();
+    this.charts.tiers = new Chart(document.getElementById('chart-tiers'), {
+      type:'bar',
+      data:{ labels:cats.map(c=>c.length>18?c.substring(0,16)+'...':c), datasets },
+      options:{
+        responsive:true, maintainAspectRatio:false,
+        scales:{ x:{stacked:true,grid:{display:false},ticks:{maxRotation:45}}, y:{stacked:true,beginAtZero:true,ticks:{stepSize:1}} },
+        plugins:{ legend:{position:'top',labels:{usePointStyle:true,pointStyle:'rect',padding:12,font:{size:11}}} }
+      }
+    });
+  }
+
+  renderCapsChart() {
+    const capOrder = ['E1','E7','E8','E2','E9','E5','E3','E6'];
+    const counts = capOrder.map(c => this.filtered.filter(t=>t.capCodes.includes(c)).length).filter((_,i)=>capOrder[i]);
+    const labels = capOrder.map(c=>CAP_LABELS[c]);
+    const colors = capOrder.map(c=>CAP_COLORS[c]);
+    // filter out zero
+    const data = []; const lbls = []; const cols = [];
+    counts.forEach((c,i) => { if(c>0){data.push(c);lbls.push(labels[i]);cols.push(colors[i]);} });
+
+    if (this.charts.caps) this.charts.caps.destroy();
+    this.charts.caps = new Chart(document.getElementById('chart-caps'), {
+      type:'doughnut',
+      data:{ labels:lbls, datasets:[{ data, backgroundColor:cols.map(c=>c+'CC'), borderColor:'#1A1730', borderWidth:2 }] },
+      options:{ responsive:true, maintainAspectRatio:false, cutout:'55%',
+        plugins:{ legend:{position:'right',labels:{usePointStyle:true,padding:10,font:{size:11}}},
+          tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed} tasks`}} } }
+    });
+  }
+
+  renderPilotChart() {
+    const pilotOrder = ['Strong Candidate','Possible','Later Phase'];
+    const data = pilotOrder.map(p => this.filtered.filter(t=>t.pilot===p).length);
+    const colors = pilotOrder.map(p=>PILOT_COLORS[p]);
+    if (this.charts.pilot) this.charts.pilot.destroy();
+    this.charts.pilot = new Chart(document.getElementById('chart-pilot'), {
+      type:'doughnut',
+      data:{ labels:pilotOrder, datasets:[{ data, backgroundColor:colors.map(c=>c+'CC'), borderColor:'#1A1730', borderWidth:2 }] },
+      options:{ responsive:true, maintainAspectRatio:false, cutout:'55%',
+        plugins:{ legend:{position:'right',labels:{usePointStyle:true,padding:10,font:{size:11}}},
+          tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed} tasks`}} } }
+    });
+  }
+
+  renderDistChart() {
+    const bins = [25,30,35,40,45,50,55,60,65,70];
+    const counts = [];
+    for (let i=0;i<bins.length-1;i++) {
+      counts.push(this.filtered.filter(t=>t.timeMid>=bins[i]&&t.timeMid<bins[i+1]).length);
+    }
+    counts.push(this.filtered.filter(t=>t.timeMid>=bins[bins.length-1]).length);
+    const labels = bins.map((b,i) => i<bins.length-1 ? `${b}-${bins[i+1]}%` : `${b}%+`);
+    const colors = bins.map(b => b>=55?COLORS.violet : b>=45?COLORS.blue : b>=35?COLORS.cyan : '#555');
+
+    if (this.charts.dist) this.charts.dist.destroy();
+    this.charts.dist = new Chart(document.getElementById('chart-dist'), {
+      type:'bar',
+      data:{ labels, datasets:[{ data:counts, backgroundColor:colors.map(c=>c+'CC'), borderRadius:3 }] },
+      options:{ responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{display:false} },
+        scales:{ y:{beginAtZero:true,ticks:{stepSize:1}}, x:{grid:{display:false}} } }
+    });
+  }
+
+  // --- DRILL DOWN ---
+  openDrill(category) {
+    this.drillCategory = category;
+    const panel = document.getElementById('drill-panel');
+    panel.classList.add('active');
+    document.getElementById('drill-title').textContent = category;
+
+    const catTasks = this.filtered.filter(t=>t.category===category);
+    const catInfo = CATEGORIES.find(c=>c.category===category);
+
+    // Insight
+    document.getElementById('drill-insight').innerHTML = catInfo ? catInfo.insight : '';
+
+    // Stats
+    const avg = catTasks.length ? catTasks.reduce((s,t)=>s+t.timeMid,0)/catTasks.length : 0;
+    const avgScore = catTasks.length ? catTasks.reduce((s,t)=>s+t.score,0)/catTasks.length : 0;
+    const high = catTasks.filter(t=>t.tier==='High').length;
+    const pilots = catTasks.filter(t=>t.pilot==='Strong Candidate').length;
+    document.getElementById('drill-stats').innerHTML = `
+      <div class="drill-stat"><div class="val">${catTasks.length}</div><div class="lbl">Tasks</div></div>
+      <div class="drill-stat"><div class="val">${avg.toFixed(0)}%</div><div class="lbl">Avg Savings</div></div>
+      <div class="drill-stat"><div class="val">${high}</div><div class="lbl">High-Impact</div></div>
+      <div class="drill-stat"><div class="val">${pilots}</div><div class="lbl">Pilot Ready</div></div>
+    `;
+
+    // Task table
+    this.renderDrillTable(catTasks);
+    panel.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+
+  closeDrill() {
+    this.drillCategory = null;
+    document.getElementById('drill-panel').classList.remove('active');
+  }
+
+  renderDrillTable(tasks) {
+    const sorted = [...tasks].sort((a,b) => {
+      const av=a[this.drillSortCol], bv=b[this.drillSortCol];
+      const cmp = av<bv?-1:av>bv?1:0;
+      return this.drillSortDir==='asc'?cmp:-cmp;
+    });
+    this._renderTaskTable('drill-table', sorted, 'drill');
+  }
+
+  renderMainTable() {
+    const sorted = [...this.filtered].sort((a,b) => {
+      const av=a[this.sortCol], bv=b[this.sortCol];
+      const cmp = typeof av==='string' ? av.localeCompare(bv) : (av<bv?-1:av>bv?1:0);
+      return this.sortDir==='asc'?cmp:-cmp;
+    });
+    this._renderTaskTable('main-table', sorted, 'main');
+  }
+
+  _renderTaskTable(containerId, tasks, prefix) {
+    const arrow = (col, ctx) => {
+      const sCol = ctx==='drill'?this.drillSortCol:this.sortCol;
+      const sDir = ctx==='drill'?this.drillSortDir:this.sortDir;
+      return sCol===col ? (sDir==='asc'?' ▲':' ▼') : '';
+    };
+    let html = `<table class="task-table"><thead><tr>
+      <th onclick="dashboard.sortTable('task','${prefix}')" style="min-width:240px">Task${arrow('task',prefix)}</th>
+      <th onclick="dashboard.sortTable('category','${prefix}')">Function${arrow('category',prefix)}</th>
+      <th onclick="dashboard.sortTable('timeMid','${prefix}')">Savings${arrow('timeMid',prefix)}</th>
+      <th onclick="dashboard.sortTable('score','${prefix}')">AI Score${arrow('score',prefix)}</th>
+      <th onclick="dashboard.sortTable('tier','${prefix}')">Tier${arrow('tier',prefix)}</th>
+      <th onclick="dashboard.sortTable('pilot','${prefix}')">Pilot${arrow('pilot',prefix)}</th>
+      <th>Capabilities</th>
+    </tr></thead><tbody>`;
+
+    tasks.forEach((t,i) => {
+      const id = prefix+'_'+i;
+      const scoreColor = t.score>=75?COLORS.lime : t.score>=55?COLORS.violet : t.score>=40?COLORS.blue : '#555';
+      const pilotClass = t.pilot==='Strong Candidate'?'pilot-strong':t.pilot==='Possible'?'pilot-possible':'pilot-later';
+      const rangeLeft = (t.timeLow/85*100).toFixed(0);
+      const rangeWidth = ((t.timeHigh-t.timeLow)/85*100).toFixed(0);
+
+      html += `<tr onclick="dashboard.toggleRow('${id}')" id="row_${id}">
+        <td style="font-weight:500">${t.task}</td>
+        <td style="white-space:nowrap;font-size:11px;color:var(--text-secondary)">${t.category}</td>
+        <td><div class="range-viz">
+          <div class="range-bar"><div class="range-fill" style="left:${rangeLeft}%;width:${rangeWidth}%"></div></div>
+          <span class="range-text">${t.timeLow.toFixed(0)}–${t.timeHigh.toFixed(0)}%</span>
+        </div></td>
+        <td><div class="score-bar">
+          <div class="score-bar-track"><div class="score-bar-fill" style="width:${t.score}%;background:${scoreColor}"></div></div>
+          <span class="score-num" style="color:${scoreColor}">${t.score.toFixed(0)}</span>
+        </div></td>
+        <td><span class="tier-badge tier-${t.tier}">${t.tier}</span></td>
+        <td><span class="pilot-badge ${pilotClass}">${t.pilot}</span></td>
+        <td><div class="cap-tags">${t.capabilities.map(c=>`<span class="cap-tag">${c}</span>`).join('')}</div></td>
+      </tr>
+      <tr><td colspan="7" style="padding:0"><div class="task-detail" id="detail_${id}">
+        <p><span class="detail-label">AI Rationale:</span> ${t.rationale || 'No additional detail available.'}</p>
+        <p><span class="detail-label">Savings Range:</span> ${t.timeLow.toFixed(0)}% (conservative) to ${t.timeHigh.toFixed(0)}% (optimistic), midpoint ${t.timeMid.toFixed(0)}%</p>
+        <p><span class="detail-label">Required Capabilities:</span> ${t.capabilities.join(', ')}</p>
+        <p><span class="detail-label">Pilot Assessment:</span> ${
+          t.pilot==='Strong Candidate' ? 'This task is a strong Phase 1 pilot candidate — high savings potential with straightforward AI capability requirements.' :
+          t.pilot==='Possible' ? 'This task has solid potential but may need more specialized tooling or validation before piloting.' :
+          'This task is better suited for later phases once agentic or specialized AI capabilities mature.'
+        }</p>
+      </div></td></tr>`;
+    });
+
+    html += '</tbody></table>';
+    document.getElementById(containerId).innerHTML = html;
+  }
+
+  toggleRow(id) {
+    const detail = document.getElementById('detail_'+id);
+    const row = document.getElementById('row_'+id);
+    if (this.expandedRow === id) {
+      detail.classList.remove('show');
+      row.classList.remove('expanded');
+      this.expandedRow = null;
+    } else {
+      if (this.expandedRow) {
+        const prev = document.getElementById('detail_'+this.expandedRow);
+        const prevRow = document.getElementById('row_'+this.expandedRow);
+        if(prev) prev.classList.remove('show');
+        if(prevRow) prevRow.classList.remove('expanded');
+      }
+      detail.classList.add('show');
+      row.classList.add('expanded');
+      this.expandedRow = id;
+    }
+  }
+
+  sortTable(col, prefix) {
+    if (prefix==='drill') {
+      if (this.drillSortCol===col) this.drillSortDir = this.drillSortDir==='asc'?'desc':'asc';
+      else { this.drillSortCol=col; this.drillSortDir='desc'; }
+      const catTasks = this.filtered.filter(t=>t.category===this.drillCategory);
+      this.renderDrillTable(catTasks);
+    } else {
+      if (this.sortCol===col) this.sortDir = this.sortDir==='asc'?'desc':'asc';
+      else { this.sortCol=col; this.sortDir='desc'; }
+      this.renderMainTable();
+    }
+  }
+}
+
+const dashboard = new Dashboard();
+</script>
+</body>
+</html>
